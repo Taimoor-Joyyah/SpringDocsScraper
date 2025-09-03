@@ -1,14 +1,12 @@
-import json
 import os
+import re
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import requests
 from lxml import html
-
-import re
-from collections import OrderedDict
 
 EXCLUDE_DATA_URIS = False
 
@@ -121,7 +119,6 @@ def replace_root_href(doc):
         root_xref = root_xref_elements[0]
         all_docs_xref = all_docs_xref_elements[0]
 
-        # Replace the href attribute
         root_xref.set("href", all_docs_xref.get("href"))
 
         return 1
@@ -145,7 +142,7 @@ def get_html_doc(url) -> (html.HtmlElement, str):
             doc = html.fromstring(content)
             return doc, url
         except Exception:
-            pass
+            return None, None
     else:
         try:
             resp = requests.get(url, timeout=30)
@@ -358,7 +355,7 @@ def resolve_link(ref, page_url, urls, redirections):
             url = absolute_url(page_url, url)
         if url in urls:
             return evaluate_cd(page_url, url) + suffix, False
-        return None, False
+        return ref, True
     elif ref.startswith("http://") or ref.startswith("https://"):
         if url.endswith(".js"):
             return None, False
@@ -378,7 +375,7 @@ def resolve_page(path, urls, redirections):
     item_url = path_to_url(path)
     doc, item_url = get_html_doc(item_url)
     if doc is None:
-        return
+        return 0
 
     revolved = 0
     suppressed = 0
@@ -431,24 +428,22 @@ def main() -> None:
         search_urls = new_urls - resolved_urls
         resolved_urls |= new_urls
 
-    print("Found Total URLs:", len(resolved_urls))
-
     existing_urls = set()
     for url in resolved_urls:
         path = url_to_path(url)
         if os.path.exists(path):
             existing_urls.add(url)
 
-    print("Total Existing URLs:", len(existing_urls))
-    print("Total Missing URLs:", len(resolved_urls - existing_urls))
-
-    print("Redirections Found:", len(redirections))
-
     changes = 0
     for html_path in Path(FETCHED_DOMAIN).rglob('*.html'):
         changes += resolve_page(str(html_path).replace('\\', '/'), urls, redirections)
 
-    print("Total Changes Made:", changes)
+    print("\n----- Summary ----\n")
+    print("Found Total URLs:    ", len(resolved_urls))
+    print("Total Existing URLs: ", len(existing_urls))
+    print("Total Missing URLs:  ", len(resolved_urls - existing_urls))
+    print("Redirections Found:  ", len(redirections))
+    print("Total Changes Made:  ", changes)
 
 
 if __name__ == '__main__':
