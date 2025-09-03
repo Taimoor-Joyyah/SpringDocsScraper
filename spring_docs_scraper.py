@@ -49,6 +49,7 @@ EXCEPTION_URL_CONTAINS = [
 
 SELECTORS = [
     "/html/head/link[@rel='canonical']",
+    "/html/body/header/nav/label",
     '//*[@id="topbar-nav"]',
     "//footer",
     "/html/body/div[@class='body']/main/div[@class='content']/aside/div/div[@class='sidebar-links']",
@@ -142,7 +143,7 @@ def get_html_doc(url) -> (html.HtmlElement, str):
             doc = html.fromstring(content)
             return doc, url
         except Exception:
-            return None, None
+            return None, url
     else:
         try:
             resp = requests.get(url, timeout=30)
@@ -355,7 +356,7 @@ def resolve_link(ref, page_url, urls, redirections):
             url = absolute_url(page_url, url)
         if url in urls:
             return evaluate_cd(page_url, url) + suffix, False
-        return ref, True
+        return url + suffix, True
     elif ref.startswith("http://") or ref.startswith("https://"):
         if url.endswith(".js"):
             return None, False
@@ -436,7 +437,7 @@ def main() -> None:
 
     changes = 0
     for html_path in Path(FETCHED_DOMAIN).rglob('*.html'):
-        changes += resolve_page(str(html_path).replace('\\', '/'), urls, redirections)
+        changes += resolve_page(str(html_path).replace('\\', '/'), existing_urls, redirections)
 
     print("\n----- Summary ----\n")
     print("Found Total URLs:    ", len(resolved_urls))

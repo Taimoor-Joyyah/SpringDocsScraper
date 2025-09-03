@@ -1,3 +1,6 @@
 # Project exclude paths
 /fetched/
 /urls/
+/old_scripts/
+/docs.spring.io/
+/.idea/
